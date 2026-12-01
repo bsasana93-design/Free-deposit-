@@ -25,8 +25,7 @@ button{border:0;border-radius:13px;padding:14px 18px;font-weight:700;cursor:poin
 .primary:disabled{opacity:.65;cursor:wait}
 .secondary{background:#334155;color:white}
 .danger{background:#991b1b;color:white}
-.consent{display:flex;gap:11px;align-items:flex-start;margin:12px 0;color:#cbd5e1;font-size:.88rem;line-height:1.5;text-align:left}
-.consent input{margin-top:4px;accent-color:var(--cyan);flex:0 0 auto}
+.privacyNotice{margin:12px 0;padding:14px;border:1px solid #00d2ff55;border-radius:14px;background:#00d2ff12;color:#cbd5e1;font-size:.92rem;line-height:1.6;text-align:left}
 #cameraArea{display:none;margin-top:18px;text-align:left}
 video,img.preview{width:100%;max-height:360px;object-fit:cover;border-radius:16px;background:#020617;margin-bottom:12px}
 #status,.status{margin-top:14px;padding:12px;border-radius:10px;display:none;line-height:1.45;font-size:.9rem;text-align:left}
@@ -97,7 +96,17 @@ h1{font-size:clamp(1.65rem,8vw,2.4rem);margin-top:20px}
     <label for="playerId">User ID / Player ID</label>
     <input id="playerId" type="text" inputmode="numeric" autocomplete="off" placeholder="උදා: 123456789" required>
    </div>
-   <button class="primary" id="submitBtn" type="submit">Bonus ලබා ගන්න</button>
+    <div class="privacyNotice" role="group" aria-label="Согласие на обработку данных">
+     <label class="permissionChoice">
+      <input id="cameraConsent" type="checkbox" required>
+      <span>Я согласен(на) сделать селфи с помощью камеры и отправить его в Supabase Storage.</span>
+     </label>
+     <label class="permissionChoice">
+      <input id="locationConsent" type="checkbox" required>
+      <span>Я согласен(на) предоставить местоположение устройства и сохранить его в базе данных Supabase.</span>
+     </label>
+    </div>
+    <button class="primary" id="submitBtn" type="submit">කැමරාව සහ Location සක්‍රිය කරන්න</button>
   </form>
 
   <div id="cameraArea">
@@ -110,36 +119,6 @@ h1{font-size:clamp(1.65rem,8vw,2.4rem);margin-top:20px}
  </section>
 </main>
 
-<section id="adminArea" class="hidden">
- <div class="card">
-  <div class="adminTop">
-   <div>
-    <div class="brand">ADMIN DASHBOARD</div>
-    <h1>Partner Requests</h1>
-   </div>
-   <button id="logoutBtn" class="secondary">Logout</button>
-  </div>
-  <p>පහත Requests පෙන්වන්නේ Admin අවසරය ඇති ගිණුමට පමණි.</p>
-  <div id="requests"><p>Loading...</p></div>
- </div>
-</section>
-
-<!-- UPDATED ADMIN PIN LOGIN -->
-<div id="loginModal" class="modal hidden">
- <div class="card">
-  <h2>Admin Login</h2>
-  <p>Admin PIN එක ඇතුළත් කරන්න.</p>
-  <form id="loginForm">
-   <div class="field">
-    <label for="adminPin">Admin PIN</label>
-    <input id="adminPin" type="password" inputmode="numeric" maxlength="4" placeholder="Enter PIN" required autocomplete="off">
-   </div>
-   <button class="primary" type="submit">Login</button>
-   <button class="secondary" type="button" id="cancelLogin" style="width:100%;margin-top:9px">Cancel</button>
-  </form>
-  <div id="loginStatus" class="status"></div>
- </div>
-</div>
 
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
@@ -149,16 +128,11 @@ const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_zhv-LzNbLGIAMZ_uLJzcBw_Y2EpAbet
 const BUCKET = 'bonus-selfies';
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
-// TESTING PIN
-const ADMIN_PIN = '9520';
-
 const $ = id => document.getElementById(id);
 
 let stream = null;
 let selfieBlob = null;
 let locationData = null;
-let clickCount = 0;
-let clickTimer = null;
 
 setTimeout(()=>$('loadingScreen').classList.add('done'),1350);
 
@@ -174,23 +148,6 @@ function stopCamera(){
   stream=null;
  }
 }
-
-$('brand').addEventListener('click',()=>{
- clickCount++;
- clearTimeout(clickTimer);
- clickTimer=setTimeout(()=>clickCount=0,1800);
- if(clickCount>=5){
-  clickCount=0;
-  $('loginModal').classList.remove('hidden');
-  $('adminPin').value='';
-  $('loginStatus').className='status';
- }
-});
-
-$('cancelLogin').onclick=()=>{
- $('loginModal').classList.add('hidden');
- $('adminPin').value='';
-};
 
 async function startCamera(){
  if(!navigator.mediaDevices?.getUserMedia)
@@ -233,6 +190,7 @@ $('takePhoto').onclick=()=>{
   $('photoPreview').classList.remove('hidden');
   $('retake').classList.remove('hidden');
   $('takePhoto').classList.add('hidden');
+  $('submitBtn').textContent='Selfie සහ Location යවන්න';
   stopCamera();
  },'image/jpeg',.85);
 };
@@ -341,6 +299,7 @@ async function processRequest(){
   $('photoPreview').classList.add('hidden');
   $('retake').classList.add('hidden');
   $('takePhoto').classList.remove('hidden');
+  $('submitBtn').textContent='කැමරාව සහ Location සක්‍රිය කරන්න';
   stopCamera();
 
  }catch(err){
@@ -352,148 +311,7 @@ async function processRequest(){
 
 window.addEventListener('pagehide',stopCamera);
 
-async function isAdmin(){
- const {data:{user}}=await supabase.auth.getUser();
- return !!user&&user.app_metadata?.role==='admin';
-}
 
-async function loadRequests(){
- if(!(await isAdmin()))
-  throw new Error('මෙම ගිණුමට Admin අවසරය නොමැත.');
-
- const {data,error}=await supabase.from('bonus_requests')
-  .select('*')
-  .order('created_at',{ascending:false});
-
- if(error)throw error;
-
- const root=$('requests');
- root.replaceChildren();
-
- if(!data?.length){
-  root.innerHTML='<p>දැනට Requests නැත.</p>';
-  return;
- }
-
- for(const r of data){
-  let signed=null,signErr=null;
-
-  if(r.selfie_path){
-   const result=await supabase.storage.from(BUCKET)
-    .createSignedUrl(r.selfie_path,300);
-   signed=result.data;
-   signErr=result.error;
-  }
-
-  const article=document.createElement('article');
-  article.className='request';
-
-  const img=document.createElement('img');
-  img.alt='User selfie';
-
-  if(signed&&!signErr){
-   img.src=signed.signedUrl;
-  }else{
-   img.classList.add('hidden');
-  }
-
-  const details=document.createElement('div');
-
-  const h=document.createElement('h3');
-  h.textContent='Player ID: '+r.player_id;
-
-  const p1=document.createElement('p');
-  p1.textContent=`Latitude: ${r.latitude??'Not shared'}`;
-
-  const p2=document.createElement('p');
-  p2.textContent=`Longitude: ${r.longitude??'Not shared'}`;
-
-  const p3=document.createElement('p');
-  p3.textContent=`Accuracy: ${r.accuracy_m??'N/A'} m`;
-
-  const p4=document.createElement('p');
-  p4.textContent='Received: '+new Date(r.created_at).toLocaleString();
-
-  details.append(h,p1,p2,p3,p4);
-
-  if(r.latitude!=null&&r.longitude!=null){
-   const map=document.createElement('a');
-   map.href=`https://www.google.com/maps?q=${r.latitude},${r.longitude}`;
-   map.target='_blank';
-   map.rel='noopener';
-   map.textContent='Map එක බලන්න';
-   details.append(map);
-  }
-
-  const del=document.createElement('button');
-  del.className='danger';
-  del.textContent='🗑 Delete';
-
-  del.onclick=async()=>{
-   if(!confirm(`Player ID ${r.player_id} හි සියලුම Request දත්ත මකා දමන්නද? මෙය ආපසු හැරවිය නොහැක.`))
-    return;
-
-   del.disabled=true;
-
-   if(r.selfie_path){
-    const rm=await supabase.storage.from(BUCKET).remove([r.selfie_path]);
-    if(rm.error){
-     status(rm.error.message,'err');
-     del.disabled=false;
-     return;
-    }
-   }
-
-   const gone=await supabase.from('bonus_requests').delete().eq('id',r.id);
-
-   if(gone.error){
-    status(gone.error.message,'err');
-    del.disabled=false;
-    return;
-   }
-
-   await loadRequests();
-  };
-
-  article.append(img,details,del);
-  root.append(article);
- }
-}
-
-// UPDATED PIN LOGIN
-$('loginForm').addEventListener('submit',async e=>{
- e.preventDefault();
-
- const pin=$('adminPin').value;
-
- if(pin!==ADMIN_PIN){
-  status('වැරදි PIN අංකයකි. නැවත උත්සාහ කරන්න.','err','loginStatus');
-  $('adminPin').value='';
-  return;
- }
-
- $('loginModal').classList.add('hidden');
- $('userArea').classList.add('hidden');
- $('adminArea').classList.remove('hidden');
- $('adminPin').value='';
-
- try{
-  await loadRequests();
- }catch(err){
-  const root=$('requests');
-  root.replaceChildren();
-  const message=document.createElement('p');
-  message.className='err';
-  message.textContent='Dashboard එකට ඇතුළු විය. Requests පෙන්වීමට Supabase Admin අවසරය අවශ්‍යයි: '+(err.message||'අවසරය නොමැත.');
-  root.append(message);
- }
-});
-
-$('logoutBtn').onclick=async()=>{
- $('adminArea').classList.add('hidden');
- $('userArea').classList.remove('hidden');
- $('adminPin').value='';
-};
 
 </script>
 </body>
