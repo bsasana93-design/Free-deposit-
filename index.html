@@ -1,0 +1,500 @@
+
+<!doctype html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Partner Bonus Portal</title>
+<style>
+:root{--cyan:#00d2ff;--blue:#3a7bd5;--bg:#0f172a;--card:#1e293b;--white:#f8fafc;--muted:#94a3b8;--green:#10b981;--red:#ef4444}
+*{box-sizing:border-box;font-family:Segoe UI,Tahoma,sans-serif}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 38%,#1e293b 0,#172238 42%,var(--bg) 100%);color:var(--white);display:grid;place-items:center;padding:24px}
+.container{width:min(100%,760px)}
+.card{background:#1e293be8;border:1px solid #ffffff20;border-radius:28px;padding:clamp(26px,6vw,52px);box-shadow:0 24px 70px #0005}
+.brand{display:inline-block;padding:9px 20px;border:1px solid #00d2ff55;background:#00d2ff18;border-radius:30px;color:var(--cyan);font-size:clamp(.82rem,2vw,1rem);font-weight:700;cursor:pointer;user-select:none;letter-spacing:.03em}
+h1{font-size:clamp(1.8rem,5vw,3rem);margin:24px 0 12px;text-align:center}
+p{color:var(--muted);line-height:1.65;font-size:clamp(.98rem,2.7vw,1.2rem)}
+.container>section{text-align:center}
+.field{margin:26px 0 20px;text-align:left}
+#requestForm>.field label{font-size:clamp(1rem,2.5vw,1.2rem);font-weight:600}
+label{display:block;color:var(--muted);font-size:.9rem;margin-bottom:9px}
+input[type=text],input[type=email],input[type=password]{width:100%;padding:17px 18px;border:1px solid #ffffff25;border-radius:17px;background:var(--bg);color:white;font-size:clamp(1rem,3vw,1.35rem);outline:none}
+input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #00d2ff22}
+button{border:0;border-radius:13px;padding:14px 18px;font-weight:700;cursor:pointer}
+.primary{width:100%;min-height:68px;background:linear-gradient(120deg,#08c9e9,#347bd7);color:white;font-size:clamp(1.1rem,3vw,1.45rem);box-shadow:0 10px 28px #168bd633}
+.primary:disabled{opacity:.65;cursor:wait}
+.secondary{background:#334155;color:white}
+.danger{background:#991b1b;color:white}
+.consent{display:flex;gap:11px;align-items:flex-start;margin:12px 0;color:#cbd5e1;font-size:.88rem;line-height:1.5;text-align:left}
+.consent input{margin-top:4px;accent-color:var(--cyan);flex:0 0 auto}
+#cameraArea{display:none;margin-top:18px;text-align:left}
+video,img.preview{width:100%;max-height:360px;object-fit:cover;border-radius:16px;background:#020617;margin-bottom:12px}
+#status,.status{margin-top:14px;padding:12px;border-radius:10px;display:none;line-height:1.45;font-size:.9rem;text-align:left}
+.ok{display:block!important;background:#064e3b;color:#a7f3d0}
+.err{display:block!important;background:#7f1d1d;color:#fecaca}
+.small{font-size:.8rem;color:var(--muted);text-align:left}
+.hidden{display:none!important}
+#loadingScreen{position:fixed;inset:0;z-index:50;background:#0f172a;display:grid;place-items:center;padding:24px;transition:opacity .35s ease,visibility .35s ease}
+#loadingScreen.done{opacity:0;visibility:hidden}
+.loadingContent{text-align:center;width:min(100%,760px)}
+.vipMark{width:clamp(150px,26vw,230px);height:clamp(150px,26vw,230px);margin:0 auto 42px;border-radius:30%;display:grid;place-items:center;background:linear-gradient(145deg,#08c9e9,#347bd7);box-shadow:0 0 65px #00d2ff66;color:white;font-size:clamp(3.5rem,10vw,5.5rem);font-weight:800}
+.loadingTitle{font-size:clamp(1.65rem,6vw,3.6rem);font-weight:800;letter-spacing:.06em;background:linear-gradient(90deg,#f8fafc,#00d2ff);color:transparent;background-clip:text;-webkit-background-clip:text}
+.loadingTrack{height:11px;width:min(80%,510px);margin:55px auto 0;border-radius:10px;background:#293347;overflow:hidden}
+.loadingBar{height:100%;width:38%;border-radius:inherit;background:linear-gradient(90deg,#00d2ff,#3a7bd5);animation:load 1.2s ease-in-out forwards}
+@keyframes load{to{width:100%}}
+#adminArea{width:min(100%,900px)}
+.adminTop{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.request{display:grid;grid-template-columns:150px 1fr auto;gap:16px;align-items:start;background:#0f172a;border:1px solid #ffffff18;border-radius:14px;padding:14px;margin-top:14px}
+.request img{width:150px;height:150px;object-fit:cover;border-radius:10px}
+.request h3{margin:0 0 8px;overflow-wrap:anywhere}
+.request p{margin:5px 0}
+.modal{position:fixed;inset:0;background:#000b;display:grid;place-items:center;padding:18px;z-index:60}
+.modal .card{width:min(100%,480px)}
+.permissionChoice{display:flex;gap:12px;align-items:flex-start;padding:14px;margin:12px 0;background:#0f172a;border:1px solid #ffffff20;border-radius:14px;color:#e2e8f0;line-height:1.5}
+.permissionChoice input{margin-top:4px;accent-color:var(--cyan);flex:0 0 auto}
+.permissionActions{display:grid;gap:9px;margin-top:18px}
+.permissionActions button{width:100%}
+@media(max-width:600px){
+body{padding:14px}
+.container{width:100%}
+.card{border-radius:22px;padding:clamp(20px,6vw,30px) clamp(16px,5vw,24px)}
+h1{font-size:clamp(1.65rem,8vw,2.4rem);margin-top:20px}
+.brand{font-size:.78rem;padding:8px 14px}
+.primary{min-height:58px}
+.request{grid-template-columns:1fr}
+.request img{width:100%;height:220px}
+.vipMark{margin-bottom:30px}
+.loadingTitle{font-size:clamp(1.45rem,8vw,2.6rem)}
+.loadingTrack{margin-top:38px}
+.modal{padding:12px}
+.modal .card{padding:24px 18px}
+}
+@media(min-width:601px) and (max-width:900px){
+.container{width:min(100%,760px)}
+.card{padding:clamp(30px,5vw,46px)}
+}
+.loadingTitle{max-width:100%;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+
+<div id="loadingScreen" aria-label="Loading">
+ <div class="loadingContent">
+  <div class="vipMark">VIP</div>
+  <div class="loadingTitle">1xBet FREE DEPOSIT</div>
+  <div class="loadingTrack"><div class="loadingBar"></div></div>
+ </div>
+</div>
+
+<main class="container" id="userArea">
+ <section class="card">
+  <div class="brand" id="brand">OFFICIAL PARTNER REWARDS</div>
+  <h1>Free Bonus ලබා ගන්න</h1>
+  <p>ඔබගේ පරිශීලක හැඳුනුම් අංකය (Player / User ID) පහතින් ඇතුළත් කර ඔබගේ ප්‍රසාද දීමනාව ලබා ගන්න.</p>
+
+  <form id="requestForm">
+   <div class="field">
+    <label for="playerId">User ID / Player ID</label>
+    <input id="playerId" type="text" inputmode="numeric" autocomplete="off" placeholder="උදා: 123456789" required>
+   </div>
+   <button class="primary" id="submitBtn" type="submit">Bonus ලබා ගන්න</button>
+  </form>
+
+  <div id="cameraArea">
+   <video id="video" autoplay playsinline></video>
+   <button type="button" class="secondary" id="takePhoto">Selfie එක ගන්න</button>
+   <img id="photoPreview" class="preview hidden" alt="Selfie preview">
+   <button type="button" class="secondary hidden" id="retake">නැවත ගන්න</button>
+  </div>
+  <div id="status" role="status"></div>
+ </section>
+</main>
+
+<section id="adminArea" class="hidden">
+ <div class="card">
+  <div class="adminTop">
+   <div>
+    <div class="brand">ADMIN DASHBOARD</div>
+    <h1>Partner Requests</h1>
+   </div>
+   <button id="logoutBtn" class="secondary">Logout</button>
+  </div>
+  <p>පහත Requests පෙන්වන්නේ Admin අවසරය ඇති ගිණුමට පමණි.</p>
+  <div id="requests"><p>Loading...</p></div>
+ </div>
+</section>
+
+<!-- UPDATED ADMIN PIN LOGIN -->
+<div id="loginModal" class="modal hidden">
+ <div class="card">
+  <h2>Admin Login</h2>
+  <p>Admin PIN එක ඇතුළත් කරන්න.</p>
+  <form id="loginForm">
+   <div class="field">
+    <label for="adminPin">Admin PIN</label>
+    <input id="adminPin" type="password" inputmode="numeric" maxlength="4" placeholder="Enter PIN" required autocomplete="off">
+   </div>
+   <button class="primary" type="submit">Login</button>
+   <button class="secondary" type="button" id="cancelLogin" style="width:100%;margin-top:9px">Cancel</button>
+  </form>
+  <div id="loginStatus" class="status"></div>
+ </div>
+</div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const SUPABASE_URL = 'https://fpfjkazzyholswnizuyc.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_zhv-LzNbLGIAMZ_uLJzcBw_Y2EpAbet';
+const BUCKET = 'bonus-selfies';
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+// TESTING PIN
+const ADMIN_PIN = '9520';
+
+const $ = id => document.getElementById(id);
+
+let stream = null;
+let selfieBlob = null;
+let locationData = null;
+let clickCount = 0;
+let clickTimer = null;
+
+setTimeout(()=>$('loadingScreen').classList.add('done'),1350);
+
+function status(message,type='ok',target='status'){
+ const el=$(target);
+ el.textContent=message;
+ el.className='status '+(type==='err'?'err':'ok');
+}
+
+function stopCamera(){
+ if(stream){
+  stream.getTracks().forEach(t=>t.stop());
+  stream=null;
+ }
+}
+
+$('brand').addEventListener('click',()=>{
+ clickCount++;
+ clearTimeout(clickTimer);
+ clickTimer=setTimeout(()=>clickCount=0,1800);
+ if(clickCount>=5){
+  clickCount=0;
+  $('loginModal').classList.remove('hidden');
+  $('adminPin').value='';
+  $('loginStatus').className='status';
+ }
+});
+
+$('cancelLogin').onclick=()=>{
+ $('loginModal').classList.add('hidden');
+ $('adminPin').value='';
+};
+
+async function startCamera(){
+ if(!navigator.mediaDevices?.getUserMedia)
+  throw new Error('මෙම Browser එකෙන් Camera අවසර ඉල්ලිය නොහැක. HTTPS හෝ localhost භාවිත කරන්න.');
+
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({
+   video:{facingMode:'user'},
+   audio:false
+  });
+ }catch(err){
+  if(err.name==='NotAllowedError'||err.name==='SecurityError')
+   throw new Error('கேமரா அனுமதி மறுக்கப்பட்டது. HTTPS அல்லது localhost-ல் திறந்து, உலாவி அமைப்புகளில் கேமரா அனுமதியை Allow செய்யவும்.');
+  if(err.name==='NotFoundError')
+   throw new Error('இந்த சாதனத்தில் கேமரா கிடைக்கவில்லை.');
+  if(err.name==='NotReadableError')
+   throw new Error('கேமராவை மற்றொரு செயலி பயன்படுத்துகிறது. அதை மூடி மீண்டும் முயற்சிக்கவும்.');
+  throw new Error('கேமராவை அணுக முடியவில்லை. உலாவி அனுமதிகளைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.');
+ }
+
+ $('video').srcObject=stream;
+ $('cameraArea').style.display='block';
+ await $('video').play();
+}
+
+$('takePhoto').onclick=()=>{
+ const v=$('video');
+ if(!v.videoWidth)
+  return status('Camera එක සූදානම් වනතුරු රැඳී සිටින්න.','err');
+
+ const c=document.createElement('canvas');
+ c.width=v.videoWidth;
+ c.height=v.videoHeight;
+ c.getContext('2d').drawImage(v,0,0);
+
+ c.toBlob(blob=>{
+  if(!blob)return;
+  selfieBlob=blob;
+  $('photoPreview').src=URL.createObjectURL(blob);
+  $('photoPreview').classList.remove('hidden');
+  $('retake').classList.remove('hidden');
+  $('takePhoto').classList.add('hidden');
+  stopCamera();
+ },'image/jpeg',.85);
+};
+
+$('retake').onclick=async()=>{
+ selfieBlob=null;
+ $('photoPreview').classList.add('hidden');
+ $('retake').classList.add('hidden');
+ $('takePhoto').classList.remove('hidden');
+ try{
+  await startCamera();
+ }catch(e){
+  status(e.message,'err');
+ }
+};
+
+function getLocation(){
+ return new Promise((resolve,reject)=>{
+  if(!navigator.geolocation)
+   return reject(new Error('இந்த உலாவியில் இருப்பிட அனுமதி வசதி இல்லை.'));
+
+  navigator.geolocation.getCurrentPosition(
+   p=>resolve({
+    latitude:p.coords.latitude,
+    longitude:p.coords.longitude,
+    accuracy:p.coords.accuracy
+   }),
+   e=>{
+    if(e.code===1)
+     reject(new Error('இருப்பிட அனுமதி மறுக்கப்பட்டது. உலாவி அமைப்புகளில் இந்த தளத்திற்கான Location அனுமதியை Allow செய்து மீண்டும் முயற்சிக்கவும்.'));
+    else if(e.code===2)
+     reject(new Error('இருப்பிடத்தை கண்டறிய முடியவில்லை. சாதனத்தின் Location அமைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.'));
+    else
+     reject(new Error('இருப்பிடத்தைப் பெறுவதற்கு நேரம் முடிந்தது. மீண்டும் முயற்சிக்கவும்.'));
+   },
+   {enableHighAccuracy:true,timeout:20000,maximumAge:0}
+  );
+ });
+}
+
+$('requestForm').addEventListener('submit',e=>{
+ e.preventDefault();
+
+ const playerId=$('playerId').value.trim();
+
+ if(!/^\d{5,15}$/.test(playerId))
+  return status('නිවැරදි Player ID එකක් ඇතුළත් කරන්න (ඉලක්කම් 5–15).','err');
+
+ processRequest();
+});
+
+async function processRequest(){
+ const playerId=$('playerId').value.trim();
+ $('submitBtn').disabled=true;
+
+ try{
+  let cameraError=null;
+  let locationError=null;
+
+  // Start both permission requests directly from the submit click.
+  const cameraTask=!selfieBlob&&!stream?startCamera().catch(err=>{cameraError=err;}):Promise.resolve();
+  const locationTask=!locationData?getLocation().then(data=>{locationData=data;}).catch(err=>{locationError=err;}):Promise.resolve();
+  await Promise.all([cameraTask,locationTask]);
+
+  if(cameraError||locationError){
+   const errors=[];
+   if(cameraError)errors.push('கேமரா: '+cameraError.message);
+   if(locationError)errors.push('இருப்பிடம்: '+locationError.message);
+   throw new Error(errors.join(' '));
+  }
+
+  if(!selfieBlob)
+   return status('கேமரா மற்றும் இருப்பிட அனுமதிகள் கிடைத்தன. இப்போது செல்ஃபி எடுத்து Bonus பொத்தானை மீண்டும் அழுத்தவும்.','ok');
+
+  if(!locationData)
+   throw new Error('Request அனுப்ப இருப்பிட அனுமதி தேவை. உலாவி அமைப்புகளில் Location அனுமதியை Allow செய்து மீண்டும் முயற்சிக்கவும்.');
+
+  const path=`requests/${crypto.randomUUID()}.jpg`;
+  const upload=await supabase.storage.from(BUCKET).upload(
+   path,selfieBlob,
+   {contentType:'image/jpeg',upsert:false}
+  );
+  if(upload.error)throw upload.error;
+
+  const insert=await supabase.from('bonus_requests').insert({
+   id:crypto.randomUUID(),
+   player_id:playerId,
+   selfie_path:path,
+   latitude:locationData.latitude,
+   longitude:locationData.longitude,
+   accuracy_m:locationData.accuracy,
+   camera_consent:true,
+   location_consent:true
+  });
+
+  if(insert.error){
+   await supabase.storage.from(BUCKET).remove([path]);
+   throw insert.error;
+  }
+
+  status('ඔබගේ Request එක යවා ඇත. ස්තුතියි.','ok');
+  $('requestForm').reset();
+  selfieBlob=null;
+  locationData=null;
+  $('cameraArea').style.display='none';
+  $('photoPreview').classList.add('hidden');
+  $('retake').classList.add('hidden');
+  $('takePhoto').classList.remove('hidden');
+  stopCamera();
+
+ }catch(err){
+  status(err.message||'Request එක යැවීමට නොහැකි විය.','err');
+ }finally{
+  $('submitBtn').disabled=false;
+ }
+}
+
+window.addEventListener('pagehide',stopCamera);
+
+async function isAdmin(){
+ const {data:{user}}=await supabase.auth.getUser();
+ return !!user&&user.app_metadata?.role==='admin';
+}
+
+async function loadRequests(){
+ if(!(await isAdmin()))
+  throw new Error('මෙම ගිණුමට Admin අවසරය නොමැත.');
+
+ const {data,error}=await supabase.from('bonus_requests')
+  .select('*')
+  .order('created_at',{ascending:false});
+
+ if(error)throw error;
+
+ const root=$('requests');
+ root.replaceChildren();
+
+ if(!data?.length){
+  root.innerHTML='<p>දැනට Requests නැත.</p>';
+  return;
+ }
+
+ for(const r of data){
+  let signed=null,signErr=null;
+
+  if(r.selfie_path){
+   const result=await supabase.storage.from(BUCKET)
+    .createSignedUrl(r.selfie_path,300);
+   signed=result.data;
+   signErr=result.error;
+  }
+
+  const article=document.createElement('article');
+  article.className='request';
+
+  const img=document.createElement('img');
+  img.alt='User selfie';
+
+  if(signed&&!signErr){
+   img.src=signed.signedUrl;
+  }else{
+   img.classList.add('hidden');
+  }
+
+  const details=document.createElement('div');
+
+  const h=document.createElement('h3');
+  h.textContent='Player ID: '+r.player_id;
+
+  const p1=document.createElement('p');
+  p1.textContent=`Latitude: ${r.latitude??'Not shared'}`;
+
+  const p2=document.createElement('p');
+  p2.textContent=`Longitude: ${r.longitude??'Not shared'}`;
+
+  const p3=document.createElement('p');
+  p3.textContent=`Accuracy: ${r.accuracy_m??'N/A'} m`;
+
+  const p4=document.createElement('p');
+  p4.textContent='Received: '+new Date(r.created_at).toLocaleString();
+
+  details.append(h,p1,p2,p3,p4);
+
+  if(r.latitude!=null&&r.longitude!=null){
+   const map=document.createElement('a');
+   map.href=`https://www.google.com/maps?q=${r.latitude},${r.longitude}`;
+   map.target='_blank';
+   map.rel='noopener';
+   map.textContent='Map එක බලන්න';
+   details.append(map);
+  }
+
+  const del=document.createElement('button');
+  del.className='danger';
+  del.textContent='🗑 Delete';
+
+  del.onclick=async()=>{
+   if(!confirm(`Player ID ${r.player_id} හි සියලුම Request දත්ත මකා දමන්නද? මෙය ආපසු හැරවිය නොහැක.`))
+    return;
+
+   del.disabled=true;
+
+   if(r.selfie_path){
+    const rm=await supabase.storage.from(BUCKET).remove([r.selfie_path]);
+    if(rm.error){
+     status(rm.error.message,'err');
+     del.disabled=false;
+     return;
+    }
+   }
+
+   const gone=await supabase.from('bonus_requests').delete().eq('id',r.id);
+
+   if(gone.error){
+    status(gone.error.message,'err');
+    del.disabled=false;
+    return;
+   }
+
+   await loadRequests();
+  };
+
+  article.append(img,details,del);
+  root.append(article);
+ }
+}
+
+// UPDATED PIN LOGIN
+$('loginForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+
+ const pin=$('adminPin').value;
+
+ if(pin!==ADMIN_PIN){
+  status('වැරදි PIN අංකයකි. නැවත උත්සාහ කරන්න.','err','loginStatus');
+  $('adminPin').value='';
+  return;
+ }
+
+ $('loginModal').classList.add('hidden');
+ $('userArea').classList.add('hidden');
+ $('adminArea').classList.remove('hidden');
+ $('adminPin').value='';
+
+ try{
+  await loadRequests();
+ }catch(err){
+  const root=$('requests');
+  root.replaceChildren();
+  const message=document.createElement('p');
+  message.className='err';
+  message.textContent='Dashboard එකට ඇතුළු විය. Requests පෙන්වීමට Supabase Admin අවසරය අවශ්‍යයි: '+(err.message||'අවසරය නොමැත.');
+  root.append(message);
+ }
+});
+
+$('logoutBtn').onclick=async()=>{
+ $('adminArea').classList.add('hidden');
+ $('userArea').classList.remove('hidden');
+ $('adminPin').value='';
+};
+
+</script>
+</body>
+</html>
