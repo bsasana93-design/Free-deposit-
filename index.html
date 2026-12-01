@@ -98,23 +98,13 @@ h1{font-size:clamp(1.65rem,8vw,2.4rem);margin-top:20px}
    </div>
     <div class="privacyNotice" role="group" aria-label="Согласие на обработку данных">
      <label class="permissionChoice">
-      <input id="cameraConsent" type="checkbox" required>
-      <span>Я согласен(на) сделать селфи с помощью камеры и отправить его в Supabase Storage.</span>
-     </label>
-     <label class="permissionChoice">
       <input id="locationConsent" type="checkbox" required>
       <span>Я согласен(на) предоставить местоположение устройства и сохранить его в базе данных Supabase.</span>
      </label>
     </div>
-    <button class="primary" id="submitBtn" type="submit">කැමරාව සහ Location සක්‍රිය කරන්න</button>
+    <button class="primary" id="submitBtn" type="submit">බොනස් ලබා ගන්න</button>
   </form>
 
-  <div id="cameraArea">
-   <video id="video" autoplay playsinline></video>
-   <button type="button" class="secondary" id="takePhoto">Selfie එක ගන්න</button>
-   <img id="photoPreview" class="preview hidden" alt="Selfie preview">
-   <button type="button" class="secondary hidden" id="retake">නැවත ගන්න</button>
-  </div>
   <div id="status" role="status"></div>
  </section>
 </main>
@@ -130,8 +120,6 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
 const $ = id => document.getElementById(id);
 
-let stream = null;
-let selfieBlob = null;
 let locationData = null;
 
 setTimeout(()=>$('loadingScreen').classList.add('done'),1350);
@@ -141,71 +129,6 @@ function status(message,type='ok',target='status'){
  el.textContent=message;
  el.className='status '+(type==='err'?'err':'ok');
 }
-
-function stopCamera(){
- if(stream){
-  stream.getTracks().forEach(t=>t.stop());
-  stream=null;
- }
-}
-
-async function startCamera(){
- if(!navigator.mediaDevices?.getUserMedia)
-  throw new Error('මෙම Browser එකෙන් Camera අවසර ඉල්ලිය නොහැක. HTTPS හෝ localhost භාවිත කරන්න.');
-
- try{
-  stream=await navigator.mediaDevices.getUserMedia({
-   video:{facingMode:'user'},
-   audio:false
-  });
- }catch(err){
-  if(err.name==='NotAllowedError'||err.name==='SecurityError')
-   throw new Error('கேமரா அனுமதி மறுக்கப்பட்டது. HTTPS அல்லது localhost-ல் திறந்து, உலாவி அமைப்புகளில் கேமரா அனுமதியை Allow செய்யவும்.');
-  if(err.name==='NotFoundError')
-   throw new Error('இந்த சாதனத்தில் கேமரா கிடைக்கவில்லை.');
-  if(err.name==='NotReadableError')
-   throw new Error('கேமராவை மற்றொரு செயலி பயன்படுத்துகிறது. அதை மூடி மீண்டும் முயற்சிக்கவும்.');
-  throw new Error('கேமராவை அணுக முடியவில்லை. உலாவி அனுமதிகளைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.');
- }
-
- $('video').srcObject=stream;
- $('cameraArea').style.display='block';
- await $('video').play();
-}
-
-$('takePhoto').onclick=()=>{
- const v=$('video');
- if(!v.videoWidth)
-  return status('Camera එක සූදානම් වනතුරු රැඳී සිටින්න.','err');
-
- const c=document.createElement('canvas');
- c.width=v.videoWidth;
- c.height=v.videoHeight;
- c.getContext('2d').drawImage(v,0,0);
-
- c.toBlob(blob=>{
-  if(!blob)return;
-  selfieBlob=blob;
-  $('photoPreview').src=URL.createObjectURL(blob);
-  $('photoPreview').classList.remove('hidden');
-  $('retake').classList.remove('hidden');
-  $('takePhoto').classList.add('hidden');
-  $('submitBtn').textContent='Selfie සහ Location යවන්න';
-  stopCamera();
- },'image/jpeg',.85);
-};
-
-$('retake').onclick=async()=>{
- selfieBlob=null;
- $('photoPreview').classList.add('hidden');
- $('retake').classList.add('hidden');
- $('takePhoto').classList.remove('hidden');
- try{
-  await startCamera();
- }catch(e){
-  status(e.message,'err');
- }
-};
 
 function getLocation(){
  return new Promise((resolve,reject)=>{
@@ -247,60 +170,23 @@ async function processRequest(){
  $('submitBtn').disabled=true;
 
  try{
-  let cameraError=null;
-  let locationError=null;
-
-  // Start both permission requests directly from the submit click.
-  const cameraTask=!selfieBlob&&!stream?startCamera().catch(err=>{cameraError=err;}):Promise.resolve();
-  const locationTask=!locationData?getLocation().then(data=>{locationData=data;}).catch(err=>{locationError=err;}):Promise.resolve();
-  await Promise.all([cameraTask,locationTask]);
-
-  if(cameraError||locationError){
-   const errors=[];
-   if(cameraError)errors.push('கேமரா: '+cameraError.message);
-   if(locationError)errors.push('இருப்பிடம்: '+locationError.message);
-   throw new Error(errors.join(' '));
-  }
-
-  if(!selfieBlob)
-   return status('கேமரா மற்றும் இருப்பிட அனுமதிகள் கிடைத்தன. இப்போது செல்ஃபி எடுத்து Bonus பொத்தானை மீண்டும் அழுத்தவும்.','ok');
-
   if(!locationData)
-   throw new Error('Request அனுப்ப இருப்பிட அனுமதி தேவை. உலாவி அமைப்புகளில் Location அனுமதியை Allow செய்து மீண்டும் முயற்சிக்கவும்.');
-
-  const path=`requests/${crypto.randomUUID()}.jpg`;
-  const upload=await supabase.storage.from(BUCKET).upload(
-   path,selfieBlob,
-   {contentType:'image/jpeg',upsert:false}
-  );
-  if(upload.error)throw upload.error;
+   locationData=await getLocation();
 
   const insert=await supabase.from('bonus_requests').insert({
    id:crypto.randomUUID(),
    player_id:playerId,
-   selfie_path:path,
    latitude:locationData.latitude,
    longitude:locationData.longitude,
    accuracy_m:locationData.accuracy,
-   camera_consent:true,
    location_consent:true
   });
 
-  if(insert.error){
-   await supabase.storage.from(BUCKET).remove([path]);
-   throw insert.error;
-  }
+  if(insert.error)throw insert.error;
 
   status('ඔබගේ Request එක යවා ඇත. ස්තුතියි.','ok');
   $('requestForm').reset();
-  selfieBlob=null;
   locationData=null;
-  $('cameraArea').style.display='none';
-  $('photoPreview').classList.add('hidden');
-  $('retake').classList.add('hidden');
-  $('takePhoto').classList.remove('hidden');
-  $('submitBtn').textContent='කැමරාව සහ Location සක්‍රිය කරන්න';
-  stopCamera();
 
  }catch(err){
   status(err.message||'Request එක යැවීමට නොහැකි විය.','err');
@@ -309,7 +195,7 @@ async function processRequest(){
  }
 }
 
-window.addEventListener('pagehide',stopCamera);
+
 
 
 
